@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iptv-catt</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111318;
+    --surface2:  #181c24;
+    --border:    #1f2430;
+    --accent:    #e8423a;
+    --cast:      #1db784;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --radio:     #7c6fcd;
+    --mono:      'Space Mono', monospace;
+    --sans:      'Outfit', sans-serif;
+    --radius:    6px;
+    --sidebar-w: 320px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    grid-template-columns: var(--sidebar-w) 1fr;
+    grid-template-areas: "header header" "sidebar main";
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── Header ── */
+  header {
+    grid-area: header;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    z-index: 10;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .logo span { color: var(--text); }
+
+  .load-area { display: flex; align-items: center; gap: 8px; }
+  .load-area label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  .btn-file {
+    font-family: var(--mono); font-size: 11px;
+    padding: 5px 11px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: var(--radius);
+    cursor: pointer; transition: border-color .15s, color .15s; white-space: nowrap;
+  }
+  .btn-file:hover { border-color: var(--accent); color: var(--accent); }
+
+  #urlInput {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--mono); font-size: 11px;
+    padding: 5px 10px; border-radius: var(--radius);
+    width: 240px; outline: none; transition: border-color .15s;
+  }
+  #urlInput:focus { border-color: var(--accent); }
+  #urlInput::placeholder { color: var(--muted); }
+
+  .btn {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 5px 13px; border-radius: var(--radius);
+    border: none; cursor: pointer;
+    transition: opacity .15s, transform .1s; white-space: nowrap;
+  }
+  .btn:hover { opacity: .85; }
+  .btn:active { transform: scale(.97); }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-cast   { background: var(--cast);   color: #fff; position: relative; }
+  .btn-muted  { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); }
+
+  .spacer { flex: 1; }
+
+  #deviceBadge {
+    display: none;
+    position: absolute; top: -6px; right: -6px;
+    background: var(--cast); color: #000;
+    font-size: 9px; font-weight: 700;
+    border-radius: 10px; padding: 1px 5px;
+  }
+  #deviceBadge.visible { display: block; }
+
+  #sourceLabel {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #statusBar {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    white-space: nowrap;
+  }
+  #statusBar.ok  { color: var(--cast); }
+  #statusBar.err { color: var(--accent); }
+
+  /* ── Sidebar ── */
+  aside {
+    grid-area: sidebar;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sidebar-top { padding: 10px 12px 8px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  #searchInput {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--sans); font-size: 13px;
+    padding: 7px 10px; border-radius: var(--radius); outline: none;
+    transition: border-color .15s;
+  }
+  #searchInput:focus { border-color: var(--accent); }
+  #searchInput::placeholder { color: var(--muted); }
+
+  .group-tabs-wrap {
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .group-tabs-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 12px 0;
+  }
+  .group-tabs-label {
+    font-family: var(--mono); font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px;
+  }
+  .group-tabs-toggle {
+    font-family: var(--mono); font-size: 9px; color: var(--muted);
+    background: none; border: 1px solid var(--border); border-radius: 20px;
+    padding: 2px 7px; cursor: pointer; transition: all .15s;
+  }
+  .group-tabs-toggle:hover { color: var(--text); border-color: var(--muted); }
+  .group-tabs {
+    padding: 5px 12px 6px;
+    display: flex; flex-wrap: wrap; gap: 4px;
+    max-height: 54px; overflow: hidden;
+    transition: max-height .25s ease;
+  }
+  .group-tabs.expanded { max-height: 400px; overflow-y: auto; }
+  .group-tab {
+    font-family: var(--mono); font-size: 10px;
+    padding: 3px 8px; border-radius: 20px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--muted); cursor: pointer; transition: all .15s;
+  }
+  .group-tab:hover { color: var(--text); border-color: var(--muted); }
+  .group-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .group-tab-del { color: var(--accent) !important; font-size: 9px; }
+  .group-tab-del:hover { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; }
+
+  .channel-count {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    padding: 5px 12px 4px; flex-shrink: 0;
+  }
+  .channel-list { flex: 1; overflow-y: auto; padding: 4px 0; }
+
+  .channel-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 12px; cursor: pointer;
+    transition: background .1s; border-left: 2px solid transparent;
+  }
+  .channel-item:hover { background: var(--surface2); }
+  .channel-item.active { background: var(--surface2); border-left-color: var(--accent); }
+  .channel-item.radio-item.active { border-left-color: var(--radio); }
+
+  .channel-item.keyboard-focus { background: var(--surface2); outline: 1px solid var(--muted); }
+  .ch-star-btn {
+    flex-shrink: 0; font-size: 11px;
+    opacity: 0; transition: opacity .15s, color .15s;
+    background: none; border: none; cursor: pointer;
+    padding: 2px 4px; border-radius: 4px;
+    color: var(--muted); font-family: var(--mono);
+  }
+  .ch-star-btn.starred { opacity: 1 !important; color: #f5c518; }
+  .channel-item:hover .ch-star-btn { opacity: .6; }
+  .ch-star-btn:hover { opacity: 1 !important; color: #f5c518; background: rgba(245,197,24,.1); }
+  .ch-delete-btn {
+    flex-shrink: 0; font-size: 14px;
+    opacity: 0; transition: opacity .15s;
+    background: none; border: none; cursor: pointer;
+    padding: 2px 4px; border-radius: 4px; color: var(--accent);
+  }
+  .channel-item:hover .ch-delete-btn { opacity: .5; }
+  .ch-delete-btn:hover { opacity: 1 !important; background: rgba(232,66,58,.15); }
+  .ch-logo {
+    width: 30px; height: 30px; object-fit: contain;
+    border-radius: 4px; background: var(--surface2); flex-shrink: 0;
+  }
+  .ch-logo-ph {
+    width: 30px; height: 30px; border-radius: 4px;
+    background: var(--surface2); border: 1px solid var(--border);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+  .ch-info { flex: 1; min-width: 0; }
+  .ch-name {
+    font-size: 13px; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ch-group { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+  /* ── Main panel ── */
+  main {
+    grid-area: main;
+    display: flex; flex-direction: column;
+    justify-content: flex-start;
+    background: var(--bg); overflow: auto;
+  }
+
+  /* Drop footer — always visible at bottom of main */
+  .drop-footer {
+    flex-shrink: 0; margin-top: auto;
+    border-top: 1px dashed var(--border);
+    padding: 8px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: background .2s, border-color .2s;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+  }
+  .drop-footer:hover, .drop-footer.dragover {
+    background: rgba(232,66,58,.05);
+    border-color: var(--accent); color: var(--accent);
+  }
+
+  /* Channel detail card */
+  #historyStack {
+    display: flex; flex-direction: column; width: 100%;
+  }
+  .history-card {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+  }
+  .history-card.current { background: var(--surface); }
+  .history-card.past { opacity: .5; cursor: pointer; }
+  .history-card.past:hover { opacity: .8; background: var(--surface2); }
+  .history-card-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+  }
+  .hc-logo {
+    width: 36px; height: 36px; object-fit: contain;
+    border-radius: 6px; background: var(--surface2); flex-shrink: 0;
+  }
+  .hc-logo-ph {
+    width: 36px; height: 36px; border-radius: 6px;
+    background: var(--surface2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+  .hc-name {
+    font-size: 16px; font-weight: 700; flex: 1; min-width: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hc-group { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .hc-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+  #emptyState { display: none; }
+
+  .detail-header {
+    display: flex; align-items: center; gap: 18px;
+  }
+  .detail-logo {
+    width: 64px; height: 64px; object-fit: contain;
+    border-radius: 10px; background: var(--surface2);
+    border: 1px solid var(--border); flex-shrink: 0;
+  }
+  .detail-logo-ph {
+    width: 64px; height: 64px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; flex-shrink: 0;
+  }
+  .detail-name { font-size: 26px; font-weight: 700; line-height: 1.2; }
+  .detail-meta { display: flex; gap: 8px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+  .badge {
+    font-family: var(--mono); font-size: 10px;
+    padding: 2px 9px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.radio { background: rgba(124,111,205,.15); border-color: var(--radio); color: var(--radio); }
+
+  /* URL display */
+  .url-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px;
+  }
+  .url-label { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 5px; }
+  .url-text {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    word-break: break-all; line-height: 1.5;
+  }
+
+  /* catt command box */
+  #debugBtn { opacity: .4; }
+  .catt-box { display: none; }
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .catt-box-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .catt-box-header span {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+  }
+  .catt-box-header span b { color: var(--cast); }
+  .cast-run-btn {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 4px 14px; border-radius: var(--radius);
+    background: var(--cast); border: none;
+    color: #000; cursor: pointer; transition: opacity .15s;
+  }
+  .cast-run-btn:hover { opacity: .85; }
+  .cast-run-btn:disabled { opacity: .4; cursor: default; }
+  .stop-btn {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 4px 12px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--accent); cursor: pointer; transition: all .15s;
+  }
+  .stop-btn:hover { border-color: var(--accent); background: rgba(232,66,58,.1); }
+  .stop-btn:disabled { opacity: .4; cursor: default; }
+
+  .btn-delete {
+    font-size: 16px; background: none; border: none;
+    cursor: pointer; opacity: .35; transition: opacity .15s;
+    padding: 4px; border-radius: var(--radius); flex-shrink: 0;
+    align-self: flex-start;
+  }
+  .btn-delete:hover { opacity: 1; }
+    font-family: var(--mono); font-size: 11px;
+    padding: 0 16px 12px; min-height: 0;
+  }
+  #castStatus.ok  { color: var(--cast); }
+  #castStatus.err { color: var(--accent); }
+    padding: 4px 12px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); cursor: pointer; transition: all .15s;
+  }
+  .copy-btn:hover { border-color: var(--cast); color: var(--cast); }
+  .copy-btn.copied { border-color: var(--cast); color: var(--cast); background: rgba(29,183,132,.1); }
+
+  #cattCmd {
+    font-family: var(--mono); font-size: 13px;
+    color: var(--cast); padding: 16px;
+    word-break: break-all; line-height: 1.6;
+    user-select: all; cursor: text;
+  }
+  #cattCmd.no-device { color: var(--muted); font-style: italic; }
+
+  /* no-device hint */
+  .scan-hint {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    text-align: center; line-height: 1.6;
+  }
+  .scan-hint b { color: var(--cast); cursor: pointer; }
+  .scan-hint b:hover { text-decoration: underline; }
+
+  /* ── Device modal ── */
+  #modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.7); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  #modal.visible { display: flex; }
+  .modal-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 24px;
+    min-width: 340px; max-width: 480px; width: 90%;
+  }
+  .modal-box h3 {
+    font-family: var(--mono); font-size: 14px; color: var(--text);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .modal-box h3 span { color: var(--cast); }
+  #deviceList { display: flex; flex-direction: column; gap: 8px; }
+  .device-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    cursor: pointer; transition: border-color .15s;
+  }
+  .device-item:hover { border-color: var(--cast); }
+  .device-item.selected { border-color: var(--cast); background: rgba(29,183,132,.08); }
+  .device-icon { font-size: 22px; }
+  .device-name { font-weight: 600; font-size: 14px; }
+  .device-ip { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .modal-msg {
+    font-family: var(--mono); font-size: 12px; color: var(--muted);
+    text-align: center; padding: 20px;
+  }
+  .modal-actions { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; }
+  #scanSpinner {
+    display: none; font-family: var(--mono); font-size: 11px; color: var(--muted);
+    text-align: center; padding: 16px; gap: 8px;
+    align-items: center; justify-content: center;
+  }
+  #scanSpinner.visible { display: flex; }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--border); border-top-color: var(--cast);
+    border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Loading overlay ── */
+  #loadingOverlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(10,12,16,.85);
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 12px;
+    font-family: var(--mono); font-size: 13px; color: var(--muted);
+  }
+  #loadingOverlay.visible { display: flex; }
+  .loading-bar { width: 200px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .loading-bar-inner {
+    height: 100%; background: var(--accent); border-radius: 2px;
+    animation: loadbar 1.4s ease-in-out infinite; transform-origin: left;
+  }
+  @keyframes loadbar {
+    0%   { transform: scaleX(0) translateX(0); }
+    50%  { transform: scaleX(.7) translateX(30%); }
+    100% { transform: scaleX(0) translateX(200%); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">iptv<span>-catt</span></div>
+
+  <div class="load-area">
+    <label>M3U:</label>
+    <label class="btn-file" for="fileInput">📂 file</label>
+    <input type="file" id="fileInput" accept=".m3u,.m3u8,.txt" style="display:none">
+    <input type="text" id="urlInput" placeholder="or paste URL…">
+    <button class="btn btn-accent" id="loadUrlBtn">Load</button>
+  </div>
+
+  <div class="spacer"></div>
+  <span id="sourceLabel"></span>
+  <button class="btn btn-cast" id="scanBtn">
+    📡 Scan
+    <span id="deviceBadge"></span>
+  </button>
+  <div id="statusBar"></div>
+  <button class="btn btn-muted" id="debugBtn" onclick="toggleDebug()" title="Toggle debug mode">debug</button>
+</header>
+
+<!-- Sidebar -->
+<aside>
+  <div class="sidebar-top">
+    <input type="text" id="searchInput" placeholder="Search channels…">
+  </div>
+  <div class="group-tabs-wrap" id="groupTabsWrap" style="display:none">
+    <div class="group-tabs-header">
+      <span class="group-tabs-label">Groups</span>
+      <button class="group-tabs-toggle" id="groupToggle" onclick="toggleGroups()">▾ expand</button>
+    </div>
+    <div class="group-tabs" id="groupTabs"></div>
+  </div>
+  <div class="channel-count" id="channelCount"></div>
+  <div class="channel-list" id="channelList">
+    <div style="padding:40px 12px;text-align:center;color:var(--muted);font-size:13px;">
+      Load an M3U file or URL to begin
+    </div>
+  </div>
+</aside>
+
+<!-- Main -->
+<main>
+  <div id="historyStack"></div>
+
+  <!-- Always-visible drop zone footer -->
+  <div class="drop-footer" id="dropZone"
+    ondragover="event.preventDefault();this.classList.add('dragover')"
+    ondragleave="this.classList.remove('dragover')"
+    ondrop="handleDrop(event)">
+    <span>⊕ drop M3U here to add channels</span>
+  </div>
+</main>
+
+<!-- Device modal -->
+<div id="modal">
+  <div class="modal-box">
+    <h3>📡 <span>Cast Devices</span></h3>
+    <div id="scanSpinner" class="visible"><div class="spinner"></div> Scanning network…</div>
+    <div id="deviceList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-muted" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-cast" onclick="doScan()">Rescan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div id="loadingOverlay">
+  <div class="loading-bar"><div class="loading-bar-inner"></div></div>
+  <div id="loadingMsg">Parsing playlist…</div>
+</div>
+
+<script>
+let debugMode = false;
+function toggleDebug() {
+  debugMode = !debugMode;
+  document.querySelectorAll('.catt-box').forEach(el => el.style.display = debugMode ? '' : 'none');
+  $('debugBtn').style.opacity = debugMode ? '1' : '.4';
+  $('debugBtn').style.borderColor = debugMode ? 'var(--cast)' : '';
+  $('debugBtn').style.color = debugMode ? 'var(--cast)' : '';
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let allChannels  = [];
+let groups       = [];
+let activeGroup  = 'ALL';
+let searchQuery  = '';
+let currentCh    = null;
+let selectedDev  = null;   // {name, ip}
+let favourites   = new Set();  // set of URLs
+let filteredList = [];     // last rendered list, for keyboard nav
+let focusedIdx   = -1;     // keyboard cursor index into filteredList
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function setStatus(msg, type='') {
+  const el = $('statusBar');
+  el.textContent = msg;
+  el.className = type;
+}
+function showLoading(msg='Parsing playlist…') {
+  $('loadingMsg').textContent = msg;
+  $('loadingOverlay').classList.add('visible');
+}
+function hideLoading() { $('loadingOverlay').classList.remove('visible'); }
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Startup ───────────────────────────────────────────────────────────────────
+(async () => {
+  // Restore playlist
+  try {
+    const r = await fetch('/api/channels');
+    const d = await r.json();
+    if (d.total > 0) { applyPlaylist(d); }
+  } catch(e) {}
+
+  // Restore favourites
+  try {
+    const r = await fetch('/api/favourites');
+    const d = await r.json();
+    favourites = new Set(d.favourites || []);
+    renderList();
+  } catch(e) {}
+
+  // Restore last channel
+  try {
+    const r = await fetch('/api/last_channel');
+    const d = await r.json();
+    if (d.url) {
+      const ch = allChannels.find(c => c.url === d.url);
+      if (ch) { selectChannel(ch, false); } // restore without re-casting
+    }
+  } catch(e) {}
+
+  // Restore saved device
+  try {
+    const r = await fetch('/api/device');
+    const d = await r.json();
+    if (d.ip) {
+      selectedDev = d;
+      $('deviceBadge').textContent = '✓';
+      $('deviceBadge').classList.add('visible');
+      updateCattCmd();
+      setStatus(`Device: ${selectedDev.name}`, 'ok');
+    } else {
+      setStatus('No saved device — click 📡 Scan', '');
+    }
+  } catch(e) {
+    setStatus('Device restore failed: ' + e.message, 'err');
+  }
+})();
+
+async function saveDevice(dev) {
+  try {
+    await fetch('/api/device', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(dev)
+    });
+  } catch(e) {}
+}
+
+// ── Load M3U ──────────────────────────────────────────────────────────────────
+$('fileInput').addEventListener('change', e => {
+  const f = e.target.files[0]; if (f) uploadFile(f);
+});
+$('loadUrlBtn').addEventListener('click', () => {
+  const url = $('urlInput').value.trim(); if (url) loadUrl(url);
+});
+$('urlInput').addEventListener('keydown', e => { if (e.key==='Enter') $('loadUrlBtn').click(); });
+
+function handleDrop(e) {
+  e.preventDefault(); $('dropZone').classList.remove('dragover');
+  const f = e.dataTransfer.files[0]; if (f) uploadFile(f);
+}
+
+async function uploadFile(file) {
+  showLoading(`Parsing ${file.name}…`);
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const r = await fetch('/api/parse', { method:'POST', body:fd });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    const r2 = await fetch('/api/channels');
+    const full = await r2.json();
+    applyPlaylist(full);
+    setStatus(`${d.added} added, ${d.skipped} skipped (${d.total} total)`, 'ok');
+  } catch(err) { setStatus(err.message, 'err'); }
+  finally { hideLoading(); }
+}
+
+async function loadUrl(url) {
+  showLoading('Fetching playlist…');
+  try {
+    const r = await fetch('/api/parse', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({url})
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    const r2 = await fetch('/api/channels');
+    const full = await r2.json();
+    applyPlaylist(full);
+    setStatus(`${d.added} added, ${d.skipped} skipped (${d.total} total)`, 'ok');
+  } catch(err) { setStatus(err.message, 'err'); }
+  finally { hideLoading(); }
+}
+
+function applyPlaylist(data) {
+  allChannels = Array.isArray(data.channels) ? data.channels : [];
+  groups      = Array.isArray(data.groups)   ? data.groups   : [];
+  activeGroup = 'ALL'; searchQuery = ''; $('searchInput').value = '';
+  if (data.source) {
+    const s = data.source.length > 35 ? '…'+data.source.slice(-33) : data.source;
+    $('sourceLabel').textContent = '📋 ' + s;
+    $('sourceLabel').title = data.source;
+  }
+  buildGroupTabs(); renderList();
+}
+
+// ── Groups ────────────────────────────────────────────────────────────────────
+function toggleGroups() {
+  const el     = $('groupTabs');
+  const toggle = $('groupToggle');
+  const expanded = el.classList.toggle('expanded');
+  toggle.textContent = expanded ? '▴ collapse' : '▾ expand';
+}
+
+function buildGroupTabs() {
+  const el   = $('groupTabs');
+  const wrap = $('groupTabsWrap');
+  el.innerHTML = '';
+  el.classList.remove('expanded');
+  if ($('groupToggle')) $('groupToggle').textContent = '▾ expand';
+
+  if (!groups.length) { wrap.style.display = 'none'; return; }
+
+  const all = document.createElement('button');
+  all.className='group-tab active'; all.textContent='ALL'; all.dataset.group='ALL';
+  all.addEventListener('click', ()=>selectGroup('ALL'));
+  el.appendChild(all);
+
+  for (const g of groups) {
+    const wrap2 = document.createElement('div');
+    wrap2.style.cssText = 'display:inline-flex;align-items:center;gap:0';
+    const btn = document.createElement('button');
+    btn.className='group-tab'; btn.textContent=g; btn.dataset.group=g;
+    btn.style.borderRadius = '20px 0 0 20px';
+    btn.style.borderRight = 'none';
+    btn.addEventListener('click', ()=>selectGroup(g));
+    const del = document.createElement('button');
+    del.className='group-tab group-tab-del'; del.textContent='✕';
+    del.title = `Delete group "${g}"`;
+    del.dataset.group = g;
+    del.style.borderRadius = '0 20px 20px 0';
+    del.style.padding = '3px 7px';
+    del.addEventListener('click', ()=>deleteGroup(g));
+    wrap2.appendChild(btn); wrap2.appendChild(del);
+    el.appendChild(wrap2);
+  }
+}
+function selectGroup(g) {
+  activeGroup=g;
+  document.querySelectorAll('.group-tab').forEach(b=>b.classList.toggle('active', b.dataset.group===g));
+  renderList();
+}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+$('searchInput').addEventListener('input', e => { searchQuery=e.target.value.toLowerCase(); renderList(); });
+
+// ── Channel list ──────────────────────────────────────────────────────────────
+function renderList() {
+  const list = $('channelList'); list.innerHTML='';
+  let filtered = allChannels;
+  if (activeGroup !== 'ALL') filtered = filtered.filter(c=>c.group===activeGroup);
+  if (searchQuery) filtered = filtered.filter(c=>
+    c.name.toLowerCase().includes(searchQuery) || c.group.toLowerCase().includes(searchQuery)
+  );
+  // Favourites pinned to top
+  const favs    = filtered.filter(c => favourites.has(c.url));
+  const nonFavs = filtered.filter(c => !favourites.has(c.url));
+  filtered = [...favs, ...nonFavs];
+  filteredList = filtered;
+  focusedIdx = currentCh ? filtered.findIndex(c=>c.url===currentCh.url) : -1;
+
+  $('channelCount').textContent = `${filtered.length} channel${filtered.length!==1?'s':''}` +
+    (favs.length ? ` · ★ ${favs.length}` : '');
+  if (!filtered.length) {
+    list.innerHTML='<div style="padding:28px 12px;text-align:center;color:var(--muted);font-size:13px;">No channels found</div>';
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < filtered.length; i++) {
+    const ch    = filtered[i];
+    const isFav = favourites.has(ch.url);
+    const item  = document.createElement('div');
+    item.className = 'channel-item' + (ch.radio?' radio-item':'') + (currentCh&&currentCh.url===ch.url?' active':'');
+    item.dataset.idx = i;
+
+    const logoWrap = document.createElement('div');
+    if (ch.logo) {
+      const img = document.createElement('img');
+      img.className='ch-logo'; img.src=ch.logo; img.alt='';
+      img.onerror=()=>img.style.display='none';
+      logoWrap.appendChild(img);
+    } else {
+      logoWrap.className='ch-logo-ph'; logoWrap.textContent=ch.radio?'\u{1F3B5}':'\u{1F4FA}';
+    }
+
+    const info = document.createElement('div');
+    info.className='ch-info';
+    info.innerHTML=`<div class="ch-name">${escHtml(ch.name)}</div><div class="ch-group">${escHtml(ch.group)}</div>`;
+
+    const starBtn = document.createElement('button');
+    starBtn.className = 'ch-star-btn' + (isFav ? ' starred' : '');
+    starBtn.title = isFav ? 'Remove from favourites' : 'Add to favourites';
+    starBtn.textContent = '\u2605';
+    starBtn.addEventListener('click', e => { e.stopPropagation(); toggleFav(ch); });
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'ch-delete-btn';
+    deleteBtn.title = 'Remove channel';
+    deleteBtn.textContent = '\u2715';
+    deleteBtn.addEventListener('click', e => { e.stopPropagation(); deleteChannel(ch); });
+
+    item.appendChild(logoWrap); item.appendChild(info);
+    item.appendChild(starBtn); item.appendChild(deleteBtn);
+    item.addEventListener('click', ()=>selectChannel(ch));
+    frag.appendChild(item);
+  }
+  list.appendChild(frag);
+  if (focusedIdx >= 0) {
+    const active = list.querySelector('.channel-item.active');
+    if (active) active.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+// ── Select channel → show detail + catt command ───────────────────────────────
+// ── History stack ────────────────────────────────────────────────────────────
+const chHistory = [];  // [{ch, card}] newest first
+
+function selectChannel(ch, cast=true) {
+  if (currentCh && currentCh.url === ch.url) return;
+  currentCh = ch;
+
+  fetch('/api/last_channel', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({url: ch.url, name: ch.name, group: ch.group, logo: ch.logo})
+  }).catch(()=>{});
+
+  // Remove existing card for this channel from history (it'll be re-added at top)
+  const existing = chHistory.find(e => e.ch.url === ch.url);
+  if (existing) {
+    existing.card.remove();
+    chHistory.splice(chHistory.indexOf(existing), 1);
+  }
+
+  // Dim all remaining cards
+  document.querySelectorAll('.history-card').forEach(c => {
+    c.classList.remove('current'); c.classList.add('past');
+  });
+
+  const card = buildCard(ch);
+  const stack = $('historyStack');
+  stack.insertBefore(card, stack.firstChild);
+  chHistory.unshift({ch, card});
+
+  renderList();
+  if (cast && selectedDev && selectedDev.ip) runCastCard(card, ch);
+}
+
+function buildCard(ch) {
+  const card = document.createElement('div');
+  card.className = 'history-card current';
+
+  // Logo
+  let logoEl;
+  if (ch.logo) {
+    logoEl = document.createElement('img');
+    logoEl.className = 'hc-logo'; logoEl.src = ch.logo; logoEl.alt = '';
+    logoEl.onerror = () => logoEl.style.display = 'none';
+  } else {
+    logoEl = document.createElement('div');
+    logoEl.className = 'hc-logo-ph';
+    logoEl.textContent = ch.radio ? '\u{1F3B5}' : '\u{1F4FA}';
+  }
+
+  const nameGroup = document.createElement('div');
+  nameGroup.style.cssText = 'flex:1;min-width:0';
+  nameGroup.innerHTML = `<div class="hc-name">${escHtml(ch.name)}</div>` +
+    `<div class="hc-group">${escHtml(ch.group)}${favourites.has(ch.url) ? ' \u2605' : ''}</div>`;
+
+  const copyBtn = document.createElement('button');
+  copyBtn.className = 'copy-btn'; copyBtn.textContent = 'Copy';
+
+  const stopBtn = document.createElement('button');
+  stopBtn.className = 'stop-btn'; stopBtn.textContent = '\u23f9 Stop'; stopBtn.disabled = true;
+
+  const delBtn = document.createElement('button');
+  delBtn.className = 'btn-delete'; delBtn.textContent = '\u2715'; delBtn.title = 'Remove channel';
+  delBtn.addEventListener('click', e => { e.stopPropagation(); deleteChannel(ch); });
+
+  const actions = document.createElement('div');
+  actions.className = 'hc-actions';
+  actions.appendChild(copyBtn); actions.appendChild(stopBtn); actions.appendChild(delBtn);
+
+  const header = document.createElement('div');
+  header.className = 'history-card-header';
+  header.appendChild(logoEl); header.appendChild(nameGroup); header.appendChild(actions);
+
+  // URL
+  const urlBox = document.createElement('div');
+  urlBox.className = 'url-box';
+  urlBox.innerHTML = '<div class="url-label">STREAM URL</div>';
+  const urlText = document.createElement('div');
+  urlText.className = 'url-text'; urlText.textContent = ch.url;
+  urlBox.appendChild(urlText);
+
+  // catt box (debug only)
+  const cmdBox = document.createElement('div');
+  cmdBox.className = 'catt-box';
+  const cmdHeader = document.createElement('div');
+  cmdHeader.className = 'catt-box-header';
+  cmdHeader.innerHTML = '<span>$ <b>catt</b> command</span>';
+
+  const cmdText = document.createElement('div');
+  cmdText.className = selectedDev && selectedDev.ip ? 'cattCmd' : 'cattCmd no-device';
+  cmdText.textContent = selectedDev && selectedDev.ip
+    ? `catt -d ${selectedDev.ip} cast "${ch.url}"`
+    : 'Select a Cast device first (\u{1F4E1} Scan)';
+
+  const statusEl = document.createElement('div');
+  statusEl.className = 'castStatus';
+
+  cmdBox.appendChild(cmdHeader); cmdBox.appendChild(cmdText); cmdBox.appendChild(statusEl);
+  card.appendChild(header); card.appendChild(urlBox); card.appendChild(cmdBox);
+
+  // Wire up buttons
+  copyBtn.addEventListener('click', () => {
+    const text = cmdText.textContent.trim();
+    if (!text || !selectedDev) { openModal(); return; }
+    if (navigator.clipboard && location.protocol === 'https:') {
+      navigator.clipboard.writeText(text).then(() => flashBtn(copyBtn));
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      flashBtn(copyBtn);
+    }
+  });
+
+  stopBtn.addEventListener('click', () => stopCastCard(card, stopBtn, statusEl));
+
+  // Click past card to re-cast
+  card.addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    if (card.classList.contains('past')) selectChannel(ch);
+  });
+
+  return card;
+}
+
+function flashBtn(btn) {
+  btn.textContent = '\u2713 Copied'; btn.classList.add('copied');
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+}
+
+function updateCattCmd() {
+  document.querySelectorAll('.cattCmd').forEach(el => {
+    const card = el.closest('.history-card');
+    const entry = chHistory.find(e => e.card === card);
+    if (!entry) return;
+    if (!selectedDev || !selectedDev.ip) {
+      el.textContent = 'Select a Cast device first (\u{1F4E1} Scan)';
+      el.className = 'cattCmd no-device';
+    } else {
+      el.textContent = `catt -d ${selectedDev.ip} cast "${entry.ch.url}"`;
+      el.className = 'cattCmd';
+    }
+  });
+}
+
+async function runCastCard(card, ch) {
+  const statusEl = card.querySelector('.castStatus');
+  const stopBtn  = card.querySelector('.stop-btn');
+  const cmdText  = card.querySelector('.cattCmd');
+  statusEl.textContent = '\u23f3 Casting\u2026'; statusEl.className = 'castStatus';
+  stopBtn.disabled = true;
+  try {
+    const r = await fetch('/api/cast', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ device: selectedDev.ip, url: ch.url })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    if (d.ok) {
+      statusEl.textContent = '\u2713 Casting to ' + selectedDev.name;
+      statusEl.className = 'castStatus ok';
+      stopBtn.disabled = false;
+    } else throw new Error(d.stderr || 'catt error');
+  } catch(err) {
+    statusEl.textContent = '\u2717 ' + err.message;
+    statusEl.className = 'castStatus err';
+  }
+}
+
+async function stopCastCard(card, stopBtn, statusEl) {
+  if (!selectedDev || !selectedDev.ip) return;
+  stopBtn = stopBtn || card.querySelector('.stop-btn');
+  statusEl = statusEl || card.querySelector('.castStatus');
+  stopBtn.disabled = true;
+  statusEl.textContent = '\u23f3 Stopping\u2026'; statusEl.className = 'castStatus';
+  try {
+    const r = await fetch('/api/cast/stop', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ device: selectedDev.ip })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    statusEl.textContent = '\u23f9 Stopped'; statusEl.className = 'castStatus';
+  } catch(err) {
+    statusEl.textContent = '\u2717 ' + err.message;
+    statusEl.className = 'castStatus err';
+    stopBtn.disabled = false;
+  }
+}
+
+
+// ── Favourites ────────────────────────────────────────────────────────────────
+async function toggleFav(ch) {
+  const isFav = favourites.has(ch.url);
+  if (isFav) favourites.delete(ch.url); else favourites.add(ch.url);
+  try {
+    await fetch('/api/favourites', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({url: ch.url, fav: !isFav})
+    });
+  } catch(e) {}
+  renderList();
+  // Update favourite badge in detail panel if this is the current channel
+  if (currentCh && currentCh.url === ch.url) {
+    const meta = $('detailMeta');
+    const favBadge = meta.querySelector('.fav-badge');
+    if (!isFav) {
+      if (!favBadge) meta.insertAdjacentHTML('beforeend', '<span class="badge fav-badge" style="color:var(--cast)">★ Favourite</span>');
+    } else {
+      if (favBadge) favBadge.remove();
+    }
+  }
+}
+
+// ── Keyboard navigation ───────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  // Only when search is not focused
+  if (document.activeElement === $('searchInput') ||
+      document.activeElement === $('urlInput')) return;
+  if (!filteredList.length) return;
+
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    focusedIdx = Math.min(focusedIdx + 1, filteredList.length - 1);
+    scrollToFocused();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    focusedIdx = Math.max(focusedIdx - 1, 0);
+    scrollToFocused();
+  } else if (e.key === 'Enter' && focusedIdx >= 0) {
+    e.preventDefault();
+    selectChannel(filteredList[focusedIdx]);
+  } else if (e.key === 'f' || e.key === 'F') {
+    if (focusedIdx >= 0) toggleFav(filteredList[focusedIdx]);
+  }
+});
+
+function scrollToFocused() {
+  const list = $('channelList');
+  const items = list.querySelectorAll('.channel-item');
+  items.forEach((el, i) => {
+    el.classList.toggle('keyboard-focus', i === focusedIdx);
+  });
+  if (items[focusedIdx]) items[focusedIdx].scrollIntoView({ block: 'nearest' });
+}
+
+
+
+
+async function deleteGroup(g) {
+  const count = allChannels.filter(c => c.group === g).length;
+  if (!confirm(`Remove group "${g}" and all ${count} channel(s) in it?`)) return;
+  try {
+    const r = await fetch('/api/group/delete', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ group: g })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    allChannels = allChannels.filter(c => c.group !== g);
+    groups = groups.filter(x => x !== g);
+    if (activeGroup === g) activeGroup = 'ALL';
+    if (currentCh && currentCh.group === g) currentCh = null;
+    // Remove history cards for deleted group
+    chHistory.filter(e => e.ch.group === g).forEach(e => e.card.remove());
+    chHistory.splice(0, chHistory.length, ...chHistory.filter(e => e.ch.group !== g));
+    buildGroupTabs();
+    renderList();
+    setStatus(`Group "${g}" removed`, 'ok');
+  } catch(err) {
+    setStatus('Delete failed: ' + err.message, 'err');
+  }
+}
+
+async function deleteChannel(ch) {
+  ch = ch || currentCh;
+  if (!ch) return;
+  if (!confirm(`Remove "${ch.name}" from the list?`)) return;
+  try {
+    const r = await fetch('/api/channel/delete', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url: ch.url })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    allChannels = allChannels.filter(c => c.url !== ch.url);
+    if (currentCh && currentCh.url === ch.url) currentCh = null;
+    // Remove all history cards for this channel
+    chHistory.filter(e => e.ch.url === ch.url).forEach(e => e.card.remove());
+    chHistory.splice(0, chHistory.length, ...chHistory.filter(e => e.ch.url !== ch.url));
+    renderList();
+    setStatus('Channel removed', 'ok');
+  } catch(err) {
+    setStatus('Delete failed: ' + err.message, 'err');
+  }
+}
+
+
+// ── Scan / Device modal ───────────────────────────────────────────────────────
+$('scanBtn').addEventListener('click', openModal);
+
+function openModal() { $('modal').classList.add('visible'); doScan(); }
+function closeModal() { $('modal').classList.remove('visible'); }
+$('modal').addEventListener('click', e=>{ if(e.target===$('modal')) closeModal(); });
+
+async function doScan() {
+  $('scanSpinner').classList.add('visible');
+  $('deviceList').innerHTML='';
+  setStatus('Scanning…','');
+  try {
+    const r = await fetch('/api/scan');
+    const d = await r.json();
+    $('scanSpinner').classList.remove('visible');
+    if (d.error) {
+      $('deviceList').innerHTML=`<div class="modal-msg">Error: ${escHtml(d.error)}</div>`;
+      setStatus(d.error,'err'); return;
+    }
+    if (!d.devices.length) {
+      $('deviceList').innerHTML='<div class="modal-msg">No Cast devices found on the network</div>';
+      setStatus('No devices found','err'); return;
+    }
+    $('deviceBadge').textContent=d.devices.length;
+    $('deviceBadge').classList.add('visible');
+    // Only one device — auto-select and close modal
+    if (d.devices.length === 1) {
+      selectedDev = d.devices[0];
+      await saveDevice(selectedDev);
+      updateCattCmd();
+      setStatus(`Device: ${selectedDev.name}`, 'ok');
+      closeModal();
+      return;
+    }
+    // Multiple — let the user pick
+    renderDevices(d.devices);
+    setStatus(`${d.devices.length} devices found`,'ok');
+  } catch(err) {
+    $('scanSpinner').classList.remove('visible');
+    $('deviceList').innerHTML=`<div class="modal-msg">Scan failed: ${escHtml(err.message)}</div>`;
+    setStatus('Scan failed','err');
+  }
+}
+
+function renderDevices(devices) {
+  const list=$('deviceList'); list.innerHTML='';
+  for (const dev of devices) {
+    const item=document.createElement('div');
+    item.className='device-item'+(selectedDev&&selectedDev.name===dev.name?' selected':'');
+    item.innerHTML=`
+      <div class="device-icon">📺</div>
+      <div style="flex:1">
+        <div class="device-name">${escHtml(dev.name)}</div>
+        ${dev.ip?`<div class="device-ip">${escHtml(dev.ip)}</div>`:''}
+      </div>
+      <div style="color:var(--cast);font-size:11px;font-family:var(--mono)">
+        ${selectedDev&&selectedDev.name===dev.name?'✓ selected':'select'}
+      </div>`;
+    item.addEventListener('click', async ()=>{ selectedDev=dev; await saveDevice(dev); updateCattCmd(); renderDevices(devices); setTimeout(closeModal,350); });
+    list.appendChild(item);
+  }
+}
+</script>
+</body>
+</html>
